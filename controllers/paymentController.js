@@ -97,6 +97,7 @@ const createCheckoutSession = async (req, res) => {
 
       orderItems.push({
         productId: String(product._id),
+        managerId: String(product.managerId || ""),
         name: product.name,
         image: product.image || "",
         price,
@@ -135,7 +136,6 @@ const createCheckoutSession = async (req, res) => {
     orderId = orderResult.insertedId;
 
     const session = await stripe.checkout.sessions.create({
-      
       mode: "payment",
       line_items: lineItems,
 

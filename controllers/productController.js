@@ -167,8 +167,31 @@ const addProduct = async (req, res) => {
 
     const db = getDB();
 
+    // Store name: profile-এ থাকলে সেটাই, না থাকলে form থেকে নিয়ে save
+    const users = db.collection("user");
+    const userQuery = {
+      _id: ObjectId.isValid(String(req.user.id))
+        ? new ObjectId(String(req.user.id))
+        : String(req.user.id),
+    };
+    const user = await users.findOne(userQuery);
+    const storeName =
+      user?.storeName || String(req.body.storeName || "").trim();
+
+    if (!storeName) {
+      return res.status(400).json({
+        success: false,
+        message: "Store name is required",
+      });
+    }
+
+    if (!user?.storeName) {
+      await users.updateOne(userQuery, { $set: { storeName } });
+    }
+
     const product = {
       name: name.trim(),
+      storeName,
       image: image.trim(),
       category: category.trim(),
       unit: unit.trim(),
