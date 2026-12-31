@@ -2,7 +2,11 @@ const { jwtVerify, createRemoteJWKSet } = require("jose");
 const { ObjectId } = require("mongodb");
 const { getDB } = require("../config/db");
 
-const JWKS = createRemoteJWKSet(new URL("http://localhost:3000/api/auth/jwks"));
+const AUTH_URL = (
+  process.env.BETTER_AUTH_URL || "http://localhost:3000"
+).replace(/\/$/, "");
+
+const JWKS = createRemoteJWKSet(new URL(`${AUTH_URL}/api/auth/jwks`));
 
 const verifyToken = async (req, res, next) => {
   try {
@@ -18,10 +22,10 @@ const verifyToken = async (req, res, next) => {
       });
     }
 
-    const { payload } = await jwtVerify(token, JWKS, {
-      issuer: "http://localhost:3000",
-      audience: "http://localhost:3000",
-    });
+        const { payload } = await jwtVerify(token, JWKS, {
+          issuer: AUTH_URL,
+          audience: AUTH_URL,
+        });
 
     if (!payload.sub || !payload.role) {
       return res.status(401).json({
