@@ -17,8 +17,12 @@ const paymentRoutes = require("./routes/paymentRoutes");
 const webhookRoutes = require("./routes/webhookRoutes");
 const managerRoutes = require("./routes/managerRoutes");
 const customerRoutes = require("./routes/customerRoutes");
+const aiRoutes = require("./routes/aiRoutes");
 
 const app = express();
+
+// Render proxy-র পেছনে আসল client IP পাওয়ার জন্য
+app.set("trust proxy", 1);
 
 app.use(
   cors({
@@ -39,6 +43,7 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/manager", managerRoutes);
 app.use("/api/customer", customerRoutes);
+app.use("/api/ai", aiRoutes);
 
 // Home Route
 app.get("/", (req, res) => {
