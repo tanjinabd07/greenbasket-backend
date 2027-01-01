@@ -157,6 +157,7 @@ const getOrders = async (req, res) => {
         createdAt: order.createdAt,
         totalAmount: total,
         paymentStatus: order.paymentStatus,
+        paymentMethod: order.paymentMethod || "card",
         status,
         items: items.map((i) => ({ name: i.name, quantity: i.quantity })),
       })),
@@ -197,7 +198,11 @@ const updateOrderStatus = async (req, res) => {
         .json({ message: `A ${current} order cannot be changed.` });
     }
 
-    if (NEEDS_PAYMENT.includes(status) && order.paymentStatus !== "paid") {
+    if (
+      NEEDS_PAYMENT.includes(status) &&
+      order.paymentStatus !== "paid" &&
+      order.paymentMethod !== "cod"
+    ) {
       return res
         .status(400)
         .json({ message: "Payment is not completed for this order." });
@@ -224,7 +229,7 @@ const updateOrderStatus = async (req, res) => {
     // payment হওয়া order cancel হলে stock ফেরত
     if (
       status === "cancelled" &&
-      order.paymentStatus === "paid" &&
+      (order.paymentStatus === "paid" || order.paymentMethod === "cod") &&
       !order.inventoryIssue
     ) {
       for (const item of ownItems) {
@@ -234,6 +239,26 @@ const updateOrderStatus = async (req, res) => {
             { _id: new ObjectId(item.productId) },
             { $inc: { stock: item.quantity } },
           );
+      }
+    }
+
+    // COD: সব store delivery দিলে (বা cancel করলে) টাকা পাওয়া ধরা হয়
+    if (order.paymentMethod === "cod" && status === "delivered") {
+      const fresh = await db.collection("orders").findOne({ _id: order._id });
+      const done = fresh.items.every((i) =>
+        ["delivered", "cancelled"].includes(
+          fresh.storeStatuses?.[String(i.managerId)],
+        ),
+      );
+
+      if (done) {
+        const paid = { paymentStatus: "paid", updatedAt: new Date() };
+        await db
+          .collection("orders")
+          .updateOne({ _id: order._id }, { $set: { ...paid, paidAt: new Date() } });
+        await db
+          .collection("payments")
+          .updateOne({ orderId: order._id }, { $set: paid });
       }
     }
 

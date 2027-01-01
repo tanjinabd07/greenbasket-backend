@@ -5,11 +5,26 @@ const { getDB } = require("../config/db");
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
+// টাকায়; বদলালে client-এর lib/pricing.ts-ও বদলাতে হবে
+const DELIVERY_CHARGE = 60;
+
+const restoreStock = async (db, items) => {
+  for (const item of items) {
+    await db
+      .collection("products")
+      .updateOne(
+        { _id: new ObjectId(item.productId) },
+        { $inc: { stock: item.quantity } },
+      );
+  }
+};
+
 const createCheckoutSession = async (req, res) => {
   let orderId;
 
   try {
     const { items } = req.body;
+    const paymentMethod = req.body.paymentMethod === "cod" ? "cod" : "card";
     const delivery = {
       name: String(req.body.delivery?.name || "").trim(),
       phone: String(req.body.delivery?.phone || "").trim(),
@@ -57,6 +72,7 @@ const createCheckoutSession = async (req, res) => {
     const orderItems = [];
     const lineItems = [];
     let totalAmount = 0;
+    let subtotal = 0;
 
     for (const [productId, quantity] of quantities) {
       const product = await db.collection("products").findOne({
@@ -106,6 +122,7 @@ const createCheckoutSession = async (req, res) => {
 
       const itemTotal = unitAmount * quantity;
       totalAmount += itemTotal;
+      subtotal += Math.round(price * 100) * quantity;
 
       orderItems.push({
         productId: String(product._id),
@@ -133,12 +150,27 @@ const createCheckoutSession = async (req, res) => {
 
     const orderNumber = `GB-${Date.now()}-${randomBytes(3).toString("hex").toUpperCase()}`;
 
+    const discountAmount = subtotal - totalAmount;
+    totalAmount += DELIVERY_CHARGE * 100;
+    lineItems.push({
+      price_data: {
+        currency: "bdt",
+        product_data: { name: "Delivery Charge" },
+        unit_amount: DELIVERY_CHARGE * 100,
+      },
+      quantity: 1,
+    });
+
     const order = {
       orderNumber,
       userId,
       delivery,
       items: orderItems,
+      subtotal: subtotal / 100,
+      discountAmount: discountAmount / 100,
+      deliveryCharge: DELIVERY_CHARGE,
       totalAmount: totalAmount / 100,
+      paymentMethod,
       currency: "bdt",
       orderStatus: "pending",
       paymentStatus: "pending",
@@ -146,8 +178,51 @@ const createCheckoutSession = async (req, res) => {
       updatedAt: new Date(),
     };
 
-    const orderResult = await db.collection("orders").insertOne(order);
+    // Cash on Delivery: order দেওয়ার সময়ই stock কমে
+    const reserved = [];
+    if (paymentMethod === "cod") {
+      for (const item of orderItems) {
+        const result = await db.collection("products").updateOne(
+          { _id: new ObjectId(item.productId), stock: { $gte: item.quantity } },
+          { $inc: { stock: -item.quantity }, $set: { updatedAt: new Date() } },
+        );
+
+        if (result.modifiedCount === 0) {
+          await restoreStock(db, reserved);
+          return res.status(400).json({
+            success: false,
+            message: `${item.name} does not have enough stock.`,
+          });
+        }
+        reserved.push(item);
+      }
+    }
+
+    let orderResult;
+    try {
+      orderResult = await db.collection("orders").insertOne(order);
+    } catch (error) {
+      await restoreStock(db, reserved);
+      throw error;
+    }
     orderId = orderResult.insertedId;
+
+    if (paymentMethod === "cod") {
+      await db.collection("payments").insertOne({
+        orderId,
+        orderNumber,
+        userId,
+        transactionId: null,
+        amount: totalAmount / 100,
+        currency: "bdt",
+        paymentMethod,
+        paymentStatus: "pending",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      return res.status(200).json({ success: true, orderNumber });
+    }
 
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
@@ -207,7 +282,7 @@ const createCheckoutSession = async (req, res) => {
     console.error("Checkout Creation Error:", error);
 
     // Mark the order as failed if Checkout creation fails
-    if (orderId) {
+    if (orderId && req.body.paymentMethod !== "cod") {
       try {
         await getDB()
           .collection("orders")

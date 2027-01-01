@@ -89,6 +89,7 @@ const findOrders = async (db, userId) => {
     createdAt: order.createdAt,
     totalAmount: order.totalAmount,
     paymentStatus: order.paymentStatus,
+    paymentMethod: order.paymentMethod || "card",
     orderStatus: getStatus(order),
     canCancel: canCancel(order),
   }));
@@ -201,7 +202,10 @@ const cancelOrder = async (req, res) => {
         await orders.replaceOne({ _id: order._id }, order);
         throw error;
       }
+    }
 
+    // paid অথবা COD order-এর stock ফেরত
+    if (paid || order.paymentMethod === "cod") {
       if (!order.inventoryIssue) {
         for (const item of order.items) {
           // manager আগে cancel করলে stock আগেই ফেরত গেছে
@@ -221,7 +225,7 @@ const cancelOrder = async (req, res) => {
     await db
       .collection("payments")
       .updateOne(
-        { stripeSessionId: order.stripeSessionId },
+        { orderId: order._id },
         { $set: { paymentStatus: set.paymentStatus, updatedAt: new Date() } },
       );
 

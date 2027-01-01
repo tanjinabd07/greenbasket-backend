@@ -5,6 +5,9 @@ const {
   getAllManagers,
   updateManagerStatus,
   getAllTransactions,
+  listCustomers,
+  listProducts,
+  listOrders,
 } = require("../controllers/adminController");
 
 const { verifyToken, verifyRole } = require("../middleware/verifyToken");
@@ -25,5 +28,9 @@ router.patch("/managers/:id/status", updateManagerStatus);
 
 // Get payment transactions
 router.get("/transactions", getAllTransactions);
+
+router.get("/customers", listCustomers);
+router.get("/products", listProducts);
+router.get("/orders", listOrders);
 
 module.exports = router;

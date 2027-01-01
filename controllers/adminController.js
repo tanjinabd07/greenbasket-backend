@@ -293,7 +293,62 @@ const getAllTransactions = async (req, res) => {
   }
 };
 
+// Admin monitoring: customers, products, orders
+const listCustomers = async (req, res) => {
+  try {
+    const customers = await getDB()
+      .collection("user")
+      .find(
+        { role: { $nin: ["admin", "manager"] } },
+        { projection: { name: 1, email: 1, phone: 1, createdAt: 1 } },
+      )
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .toArray();
+
+    res.json({ items: customers });
+  } catch (error) {
+    console.error("Admin Customers Error:", error);
+    res.status(500).json({ message: "Failed to load customers." });
+  }
+};
+
+const listProducts = async (req, res) => {
+  try {
+    const products = await getDB()
+      .collection("products")
+      .find({ isActive: { $ne: false } })
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .toArray();
+
+    res.json({ items: products });
+  } catch (error) {
+    console.error("Admin Products Error:", error);
+    res.status(500).json({ message: "Failed to load products." });
+  }
+};
+
+const listOrders = async (req, res) => {
+  try {
+    const orders = await getDB()
+      .collection("orders")
+      .find({})
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .toArray();
+
+    res.json({ items: orders });
+  } catch (error) {
+    console.error("Admin Orders Error:", error);
+    res.status(500).json({ message: "Failed to load orders." });
+  }
+};
+
 module.exports = {
+  listCustomers,
+  listProducts,
+  listOrders,
   getOverviewStats,
   getAllManagers,
   updateManagerStatus,
