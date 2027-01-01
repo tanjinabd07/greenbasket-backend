@@ -10,11 +10,23 @@ const createCheckoutSession = async (req, res) => {
 
   try {
     const { items } = req.body;
+    const delivery = {
+      name: String(req.body.delivery?.name || "").trim(),
+      phone: String(req.body.delivery?.phone || "").trim(),
+      address: String(req.body.delivery?.address || "").trim(),
+    };
 
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({
         success: false,
         message: "Your cart is empty.",
+      });
+    }
+
+    if (!delivery.name || !delivery.phone || !delivery.address) {
+      return res.status(400).json({
+        success: false,
+        message: "Name, contact number and delivery address are required.",
       });
     }
 
@@ -98,6 +110,7 @@ const createCheckoutSession = async (req, res) => {
       orderItems.push({
         productId: String(product._id),
         managerId: String(product.managerId || ""),
+        storeName: product.storeName || "",
         name: product.name,
         image: product.image || "",
         price,
@@ -123,6 +136,7 @@ const createCheckoutSession = async (req, res) => {
     const order = {
       orderNumber,
       userId,
+      delivery,
       items: orderItems,
       totalAmount: totalAmount / 100,
       currency: "bdt",
@@ -141,7 +155,7 @@ const createCheckoutSession = async (req, res) => {
 
       success_url: `${process.env.CLIENT_URL}/payment/success?session_id={CHECKOUT_SESSION_ID}`,
 
-      cancel_url: `${process.env.CLIENT_URL}/payment/cancel`,
+      cancel_url: `${process.env.CLIENT_URL}/payment/cancel?order_id=${orderId}`,
 
       client_reference_id: String(orderId),
 

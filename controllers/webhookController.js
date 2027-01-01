@@ -92,7 +92,7 @@ const handleStripeWebhook = async (req, res) => {
       );
 
       await paymentCollection.updateOne(
-        { stripeSessionId: session.id },
+        { stripeSessionId: session.id, paymentStatus: "pending" },
         {
           $set: {
             paymentStatus: "failed",
@@ -170,6 +170,8 @@ const handleStripeWebhook = async (req, res) => {
           {
             $set: {
               paymentStatus: "paid",
+              transactionId: String(session.payment_intent || ""),
+              paidAt: new Date(),
               orderStatus: "inventory_issue",
               inventoryIssue: true,
               updatedAt: new Date(),
@@ -183,6 +185,7 @@ const handleStripeWebhook = async (req, res) => {
             $set: {
               paymentStatus: "paid",
               transactionId: String(session.payment_intent || ""),
+              paidAt: new Date(),
               amount: session.amount_total / 100,
               currency: session.currency,
               updatedAt: new Date(),
@@ -213,6 +216,8 @@ const handleStripeWebhook = async (req, res) => {
       {
         $set: {
           paymentStatus: "paid",
+          transactionId: String(session.payment_intent || ""),
+          paidAt: new Date(),
           orderStatus: "confirmed",
           updatedAt: new Date(),
         },
@@ -225,6 +230,7 @@ const handleStripeWebhook = async (req, res) => {
         $set: {
           paymentStatus: "paid",
           transactionId: String(session.payment_intent || ""),
+          paidAt: new Date(),
           amount: session.amount_total / 100,
           currency: session.currency,
           updatedAt: new Date(),

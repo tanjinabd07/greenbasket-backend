@@ -16,6 +16,7 @@ const productRoutes = require("./routes/productRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const webhookRoutes = require("./routes/webhookRoutes");
 const managerRoutes = require("./routes/managerRoutes");
+const customerRoutes = require("./routes/customerRoutes");
 
 const app = express();
 
@@ -37,6 +38,7 @@ app.use("/api/products", productRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/manager", managerRoutes);
+app.use("/api/customer", customerRoutes);
 
 // Home Route
 app.get("/", (req, res) => {
